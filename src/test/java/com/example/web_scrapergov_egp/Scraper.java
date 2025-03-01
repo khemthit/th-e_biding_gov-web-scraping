@@ -25,6 +25,7 @@ public class Scraper {
     private static final String datasetName = "temp";
     private static final String tableName = "web_ebiding";
     private static final BigQueryUploader uploader = new BigQueryUploader(datasetName, tableName);
+    private static final CsvExporter csvExporter = new CsvExporter(resultFileName);
 
     public static void main(String[] args) throws InterruptedException {
         FirefoxOptions options = new FirefoxOptions();
@@ -154,6 +155,7 @@ public class Scraper {
                             continue;
                         }
                     }
+                    csvExporter.exportData(dataCollection);
                     uploader.uploadData(dataCollection);
                     List<WebElement> nextButtons = wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(
                             By.xpath("//*[@id='tableb3']/tbody/tr/td[8][contains(@onclick, 'pageNext')]")));
@@ -170,10 +172,6 @@ public class Scraper {
             } catch (IOException e) {
                 System.err.println("❌ Error processing data: " + e.getMessage());
             }
-            // Wait for search results
-            System.out.println("Press Enter to exit...");
-            Scanner scanner = new Scanner(System.in);
-            scanner.nextLine();
         } finally {
             driver.quit();
         }
