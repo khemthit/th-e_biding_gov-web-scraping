@@ -1,4 +1,4 @@
-package com.example.web_scrapergov_egp;
+package com.example.web_scraper;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;

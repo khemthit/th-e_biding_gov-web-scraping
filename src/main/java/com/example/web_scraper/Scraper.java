@@ -1,4 +1,4 @@
-package com.example.web_scrapergov_egp;
+package com.example.web_scraper;
 
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -13,11 +13,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.io.FileWriter;
 import java.time.Duration;
-import java.util.Scanner;
 import java.util.List;
 import java.io.File;
 
-import static com.example.web_scrapergov_egp.Utility.convertThaiDateToISO;
+import static com.example.web_scraper.Utility.convertThaiDateToISO;
 
 public class Scraper {
     private static final String resultFileName = "./data_collection.csv";
@@ -117,7 +116,7 @@ public class Scraper {
                 System.err.println("🚨 Failed to pass CAPTCHA after 7 attempts.");
                 System.exit(1);
             }
-            try (CSVWriter csvWriter = new CSVWriter(new FileWriter(resultFileName, true))) {
+            try {
                 boolean hasNextPage = true;
                 while (hasNextPage) {
                     List<DataRecord> dataCollection = new ArrayList<>();
