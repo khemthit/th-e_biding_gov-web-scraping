@@ -16,10 +16,11 @@ public class CaptchaVerifier {
     private static final String API_KEY = EnvLoader.get("GEMINI_API_KEY");
     private static final String API_URL = EnvLoader.get("GEMINI_API_URL") + "?key=" + API_KEY;
     private static final String PROMPT = EnvLoader.get("PROMPT") != null
-        ? EnvLoader.get("PROMPT")
-        : "What do you see? (Only output the extracted text in plain format & text without spacing)";
+            ? EnvLoader.get("PROMPT")
+            : "What do you see? (Only output the extracted text in plain format & text without spacing)";
     private static final String IMAGE_FORMAT = "png";
     private static final String MIME_TYPE = "image/png";
+
     private static String encodeImageToBase64(BufferedImage image, String format) {
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             ImageIO.write(image, format, baos);
@@ -31,38 +32,37 @@ public class CaptchaVerifier {
     }
 
     public static String verify(BufferedImage captchaImage) {
-    String base64Captcha = encodeImageToBase64(captchaImage, IMAGE_FORMAT);
-    if (base64Captcha == null) {
+        String base64Captcha = encodeImageToBase64(captchaImage, IMAGE_FORMAT);
+        if (base64Captcha == null) {
+            return null;
+        }
+
+        String requestBody = buildJsonRequest(base64Captcha, MIME_TYPE);
+
+        try {
+            String jsonResponse = sendHttpPostRequest(API_URL, requestBody);
+            if (jsonResponse != null) {
+                return extractTextFromJson(jsonResponse);
+            }
+        } catch (Exception e) {
+            System.err.println("❌ Error in verification process: " + e.getMessage());
+        }
         return null;
     }
 
-    String requestBody = buildJsonRequest(base64Captcha, MIME_TYPE);
-
-    try {
-        String jsonResponse = sendHttpPostRequest(API_URL, requestBody);
-        if (jsonResponse != null) {
-            return extractTextFromJson(jsonResponse);
-        }
-    } catch (Exception e) {
-        System.err.println("❌ Error in verification process: " + e.getMessage());
-    }
-    return null;
-}
-
-
     private static String buildJsonRequest(String base64Captcha, String mimeType) {
         return new StringBuilder()
-            .append("{")
-            .append("\"contents\": [{")
-            .append("  \"parts\": [")
-            .append("    {\"text\": \"").append(PROMPT).append("\"},")
-            .append("    {\"inline_data\": {")
-            .append("        \"mime_type\": \"").append(mimeType).append("\",")
-            .append("        \"data\": \"").append(base64Captcha).append("\"")
-            .append("    }}")
-            .append("  ]")
-            .append("}]")
-            .append("}").toString();
+                .append("{")
+                .append("\"contents\": [{")
+                .append("  \"parts\": [")
+                .append("    {\"text\": \"").append(PROMPT).append("\"},")
+                .append("    {\"inline_data\": {")
+                .append("        \"mime_type\": \"").append(mimeType).append("\",")
+                .append("        \"data\": \"").append(base64Captcha).append("\"")
+                .append("    }}")
+                .append("  ]")
+                .append("}]")
+                .append("}").toString();
     }
 
     private static String sendHttpPostRequest(String urlString, String requestBody) throws IOException {
@@ -88,7 +88,8 @@ public class CaptchaVerifier {
     }
 
     private static String readStream(InputStream stream) throws IOException {
-        if (stream == null) return "No response";
+        if (stream == null)
+            return "No response";
         try (Scanner scanner = new Scanner(stream, StandardCharsets.UTF_8)) {
             return scanner.useDelimiter("\\A").hasNext() ? scanner.next() : "";
         }

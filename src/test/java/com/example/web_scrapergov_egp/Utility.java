@@ -6,7 +6,7 @@ import java.util.Locale;
 
 public class Utility {
     public static String convertThaiDateToISO(String thaiDate) {
-    try {
+        try {
             DateTimeFormatter thaiFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ENGLISH);
             DateTimeFormatter isoFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -22,6 +22,6 @@ public class Utility {
         } catch (Exception e) {
             System.err.println("❌ Error converting date: " + thaiDate);
             return "";
+        }
     }
-}
 }

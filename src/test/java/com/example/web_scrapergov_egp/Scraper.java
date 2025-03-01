@@ -10,6 +10,7 @@ import javax.imageio.ImageIO;
 import com.opencsv.CSVWriter;
 import org.openqa.selenium.*;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.io.FileWriter;
 import java.time.Duration;
 import java.util.Scanner;
@@ -21,6 +22,9 @@ import static com.example.web_scrapergov_egp.Utility.convertThaiDateToISO;
 public class Scraper {
     private static final String resultFileName = "./data_collection.csv";
     private static final String captChaFileName = "./captcha.png";
+    private static final String datasetName = "temp";
+    private static final String tableName = "web_ebiding";
+    private static final BigQueryUploader uploader = new BigQueryUploader(datasetName, tableName);
 
     public static void main(String[] args) throws InterruptedException {
         FirefoxOptions options = new FirefoxOptions();
@@ -38,8 +42,12 @@ public class Scraper {
             driver.get("http://www.gprocurement.go.th/new_index.html");
 
             // Handle popup
-            if (driver.findElements(By.xpath("//div[contains(@class, 'modal-dialog')]")).size() > 0) {
+            try{
+                if (!driver.findElements(By.xpath("//div[contains(@class, 'modal-dialog')]")).isEmpty()) {
                 wait.until(ExpectedConditions.elementToBeClickable(By.id("home-popup-close-button"))).click();
+            }
+            } catch (Exception e) {
+                System.err.println("⚠️ Warning: Error while handling popup");
             }
 
             // Select ประกาศร่าง TOR
@@ -111,6 +119,7 @@ public class Scraper {
             try (CSVWriter csvWriter = new CSVWriter(new FileWriter(resultFileName, true))) {
                 boolean hasNextPage = true;
                 while (hasNextPage) {
+                    List<DataRecord> dataCollection = new ArrayList<>();
                     wait.until(ExpectedConditions
                             .presenceOfElementLocated(By.xpath("//*[@id=\"form1\"]/table[1]/tbody/tr/td/table[3]")));
                     List<WebElement> rows = driver.findElements(
@@ -123,31 +132,39 @@ public class Scraper {
                     for (WebElement row : rows) {
                         try {
                             String uid = row.findElement(By.xpath(".//td[7]/a")).getAttribute("onclick").split("'")[1];
-                            String department = row.findElement(By.xpath(".//td[2]")).getAttribute("textContent").trim();
+                            String department = row.findElement(By.xpath(".//td[2]")).getAttribute("textContent")
+                                    .trim();
                             String title = row.findElement(By.xpath(".//td[3]")).getAttribute("textContent").trim();
-                            String dateText = row.findElement(By.xpath(".//td[4]")).getAttribute("textContent").replace("\u00a0", "").trim();
+                            String dateText = row.findElement(By.xpath(".//td[4]")).getAttribute("textContent")
+                                    .replace("\u00a0", "").trim();
                             String[] dates = dateText.split("-");
-                            String announcement_date = dates.length > 0 ? convertThaiDateToISO(dates[0].trim()) : "";
-                            String announcement_expire = dates.length > 1 ? convertThaiDateToISO(dates[1].trim()) : "";
-                            String budgetText = row.findElement(By.xpath(".//td[5]")).getAttribute("textContent").trim();
+                            String announcementDate = dates.length > 0 ? convertThaiDateToISO(dates[0].trim()) : "";
+                            String announcementExpire = dates.length > 1 ? convertThaiDateToISO(dates[1].trim()) : "";
+                            String budgetText = row.findElement(By.xpath(".//td[5]")).getAttribute("textContent")
+                                    .trim();
                             budgetText = budgetText.replace(",", "").replace("\u00a0", "").trim(); // ลบ comma และ space
                             double budget = Double.parseDouble(budgetText);
                             String status = row.findElement(By.xpath(".//td[6]")).getAttribute("textContent").trim();
-
+                            // DataRecord object
+                            DataRecord record = new DataRecord(uid, department, title, announcementDate,
+                                    announcementExpire, budget, status);
+                            dataCollection.add(record);
                         } catch (Exception e) {
                             System.out.println("❌ Failed to extract row;" + e.getMessage());
                             continue;
                         }
                     }
-                    List<WebElement> nextButtons = wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(By.xpath("//*[@id='tableb3']/tbody/tr/td[8][contains(@onclick, 'pageNext')]")));
+                    uploader.uploadData(dataCollection);
+                    List<WebElement> nextButtons = wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(
+                            By.xpath("//*[@id='tableb3']/tbody/tr/td[8][contains(@onclick, 'pageNext')]")));
                     if (!nextButtons.isEmpty()) {
-                            System.out.println("✅ Next page found!");
-                            hasNextPage = true;
-                            nextButtons.get(0).click();
-                        } else {
-                            hasNextPage = false;
-                            System.out.println("⚠️ No more pages found!");
-                        }
+                        System.out.println("✅ Next page found!");
+                        hasNextPage = true;
+                        nextButtons.get(0).click();
+                    } else {
+                        hasNextPage = false;
+                        System.out.println("⚠️ No more pages found!");
+                    }
                 }
                 System.out.println("✅Collected data successfully!");
             } catch (IOException e) {

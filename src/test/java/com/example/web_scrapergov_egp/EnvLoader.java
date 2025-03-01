@@ -15,7 +15,7 @@ public class EnvLoader {
         }
 
         try (FileInputStream fileInputStream = new FileInputStream(envFile);
-             InputStreamReader reader = new InputStreamReader(fileInputStream)) {
+                InputStreamReader reader = new InputStreamReader(fileInputStream)) {
 
             properties.load(reader);
             System.out.println("✅ .env file loaded successfully!");
@@ -33,6 +33,3 @@ public class EnvLoader {
         return value;
     }
 }
-
-
-
