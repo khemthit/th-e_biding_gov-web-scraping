@@ -46,3 +46,4 @@ build/
 /.idea/
 .gitignore
 .mvn/wrapper/maven-wrapper.jar
+data_collection.csv
