@@ -1,15 +1,15 @@
 package com.example.web_scraper;
 
-import java.awt.image.BufferedImage;
-import java.io.*;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.Scanner;
+import java.awt.image.BufferedImage;
+import java.net.HttpURLConnection;
 import javax.imageio.ImageIO;
-import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.Scanner;
+import java.util.Base64;
+import java.net.URL;
+import java.io.*;
 
 public class CaptchaVerifier {
 

@@ -9,8 +9,8 @@ import java.util.List;
 public class CsvExporter {
     private final String fileName;
     private static final String[] CSV_HEADER = {
-        "UID", "Department", "Title", "Announcement Date",
-        "Announcement Expire", "Budget", "Status"
+            "UID", "Department", "Title", "Announcement Date",
+            "Announcement Expire", "Budget", "Status"
     };
 
     public CsvExporter(String fileName) {
@@ -29,13 +29,13 @@ public class CsvExporter {
 
             for (DataRecord record : dataCollection) {
                 String[] csvLine = {
-                    record.getUid(),
-                    record.getDepartment(),
-                    record.getTitle(),
-                    record.getAnnouncementDate(),
-                    record.getAnnouncementExpire(),
-                    String.valueOf(record.getBudget()),
-                    record.getStatus()
+                        record.getUid(),
+                        record.getDepartment(),
+                        record.getTitle(),
+                        record.getAnnouncementDate(),
+                        record.getAnnouncementExpire(),
+                        String.valueOf(record.getBudget()),
+                        record.getStatus()
                 };
                 csvWriter.writeNext(csvLine);
             }

@@ -1,7 +1,7 @@
 package com.example.web_scraper;
 
-import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.LocalDate;
 import java.util.Locale;
 
 public class Utility {
