@@ -7,6 +7,7 @@ import com.google.auth.oauth2.GoogleCredentials;
 import com.google.cloud.bigquery.BigQueryError;
 import com.google.cloud.bigquery.BigQuery;
 import com.google.cloud.bigquery.TableId;
+import java.util.logging.Logger;
 import java.io.FileInputStream;
 import java.util.Collection;
 import java.util.ArrayList;
@@ -22,12 +23,13 @@ public class BigQueryUploader {
     private String tableName;
     private GoogleCredentials credentials;
     private String credentialsPath = EnvLoader.get("GOOGLE_APPLICATION_CREDENTIALS");
+    private static final Logger logger = Utility.createLogger(BigQueryUploader.class);
 
     public BigQueryUploader(String datasetName, String tableName) {
         try {
             this.credentials = GoogleCredentials.fromStream(new FileInputStream(credentialsPath));
         } catch (Exception e) {
-            System.err.println("❌ Error loading credentials: " + e.getMessage());
+            logger.severe("❌ Error loading credentials: " + e.getMessage());
         }
         this.bigquery = BigQueryOptions.newBuilder().setCredentials(credentials).build().getService();
         this.datasetName = datasetName;
@@ -57,10 +59,10 @@ public class BigQueryUploader {
                         .build());
         if (response.hasErrors()) {
             for (Map.Entry<Long, List<BigQueryError>> entry : response.getInsertErrors().entrySet()) {
-                System.err.println("❌ Error inserting row " + entry.getKey() + ": " + entry.getValue());
+                logger.severe("❌ Error inserting row " + entry.getKey() + ": " + entry.getValue());
             }
         } else {
-            System.out.println("✅ Data uploaded successfully!");
+            logger.info("✅ Data uploaded successfully!");
         }
     }
 }

@@ -1,12 +1,15 @@
 package com.example.web_scraper;
 
+import static com.example.web_scraper.Utility.*;
+import java.util.logging.Logger;
 import com.opencsv.CSVWriter;
-import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.io.FileWriter;
 import java.util.List;
+import java.io.File;
 
 public class CsvExporter {
+    private static final Logger logger = createLogger(CsvExporter.class);
     private final String fileName;
     private static final String[] CSV_HEADER = {
             "UID", "Department", "Title", "Announcement Date",
@@ -40,9 +43,9 @@ public class CsvExporter {
                 csvWriter.writeNext(csvLine);
             }
             csvWriter.flush();
-            System.out.println("✅ Data exported to CSV successfully");
+            logger.info("✅ Data exported to CSV successfully");
         } catch (IOException e) {
-            System.err.println("❌ Error writing to CSV: " + e.getMessage());
+            logger.severe("❌ Error writing to CSV: " + e.getMessage());
             throw e;
         }
     }

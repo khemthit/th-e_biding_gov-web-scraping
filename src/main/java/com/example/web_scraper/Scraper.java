@@ -1,13 +1,14 @@
 package com.example.web_scraper;
 
-import static com.example.web_scraper.Utility.convertThaiDateToISO;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.openqa.selenium.firefox.FirefoxOptions;
 import org.openqa.selenium.firefox.FirefoxDriver;
+import static com.example.web_scraper.Utility.*;
 import org.openqa.selenium.support.ui.Select;
 import java.nio.charset.StandardCharsets;
 import java.awt.image.BufferedImage;
+import java.util.logging.*;
 import javax.imageio.ImageIO;
 import org.openqa.selenium.*;
 import java.io.IOException;
@@ -29,6 +30,7 @@ public class Scraper {
     private static final String tableName = "web_ebiding";
     private static final BigQueryUploader uploader = new BigQueryUploader(datasetName, tableName);
     private static final CsvExporter csvExporter = new CsvExporter(resultFileName);
+    private static final Logger logger = createLogger(Scraper.class);
 
     private WebDriver driver;
     private WebDriverWait wait;
@@ -64,7 +66,7 @@ public class Scraper {
                     String captchaText = CaptchaVerifier.verify(captchaImg); // Insert CAPTCHA
 
                     if (captchaText == null || captchaText.isEmpty()) {
-                        System.err.println("⚠️ CAPTCHA recognition failed, retrying...");
+                        logger.warning("⚠️ CAPTCHA recognition failed, retrying...");
                         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//input[@id='BtnRef']")))
                                 .click();
                         attempts++;
@@ -80,14 +82,14 @@ public class Scraper {
                     driver.switchTo().defaultContent();
                     if (driver.findElements(By.xpath("/html/body/div[contains(@class, 'ui-dialog')]")).isEmpty()) {
                         success = true;
-                        System.out.println("✅ CAPTCHA passed!");
+                        logger.info("✅ CAPTCHA passed!");
                     } else {
-                        System.err.println("❌ CAPTCHA incorrect, retrying...");
+                        logger.warning("❌ CAPTCHA incorrect, retrying...");
                         attempts++;
                     }
                 }
             } catch (Exception e) {
-                System.err.println("❌ Error processing CAPTCHA: " + e.getMessage());
+                logger.severe("❌ Error processing CAPTCHA: " + e.getMessage());
                 try {
                     Thread.sleep(60000);
                 } catch (InterruptedException ie) {
@@ -98,14 +100,14 @@ public class Scraper {
         }
 
         if (!success) {
-            System.err.println("🚨 Failed to pass CAPTCHA after 10 attempts.");
+            logger.severe("🚨 Failed to pass CAPTCHA after 10 attempts.");
             System.exit(1);
         }
         // Wait for the page to load
         try {
             Thread.sleep(10000);
         } catch (InterruptedException e) {
-            System.err.println("❌ Interrupted: " + e.getMessage());
+            logger.severe("❌ Interrupted: " + e.getMessage());
         }
         // Check if there's a "No results" message
         wait.until(ExpectedConditions.presenceOfElementLocated(
@@ -115,82 +117,84 @@ public class Scraper {
                 .trim();
 
         if (!messageText.contains("ข้อความปฎิเสธ")) {
-            {
-                // Start scraping data
-                try {
-                    boolean hasNextPage = true;
-                    while (hasNextPage) {
-                        List<DataRecord> dataCollection = new ArrayList<>();
-                        wait.until(ExpectedConditions
-                                .presenceOfElementLocated(
-                                        By.xpath("//*[@id=\"form1\"]/table[1]/tbody/tr/td/table[3]")));
-                        List<WebElement> rows = driver.findElements(
-                                By.xpath("//*[@id='form1']/table[1]/tbody/tr/td/table[3]/tbody/tr[position()>1]"));
-                        if (rows == null || rows.isEmpty()) {
-                            hasNextPage = false;
-                            System.err.println("❌ No data found.");
-                            break;
-                        }
-                        for (WebElement row : rows) {
-                            try {
-                                String uid = row.findElement(By.xpath(".//td[7]/a")).getAttribute("onclick")
-                                        .split("'")[1];
-                                String department = row.findElement(By.xpath(".//td[2]")).getAttribute("textContent")
-                                        .trim();
-                                String title = row.findElement(By.xpath(".//td[3]")).getAttribute("textContent").trim();
-                                String dateText = row.findElement(By.xpath(".//td[4]")).getAttribute("textContent")
-                                        .replace("\u00a0", "").trim();
-                                String[] dates = dateText.split("-");
-                                String announcementDate = dates.length > 0 ? convertThaiDateToISO(dates[0].trim()) : "";
-                                String announcementExpire = dates.length > 1 ? convertThaiDateToISO(dates[1].trim())
-                                        : "";
-                                String budgetText = row.findElement(By.xpath(".//td[5]")).getAttribute("textContent")
-                                        .trim();
-                                budgetText = budgetText.replace(",", "").replace("\u00a0", "").trim(); // ลบ comma และ
-                                                                                                       // space
-                                double budget = Double.parseDouble(budgetText);
-                                String status = row.findElement(By.xpath(".//td[6]")).getAttribute("textContent")
-                                        .trim();
-                                // DataRecord object
-                                DataRecord record = new DataRecord(uid, department, title, announcementDate,
-                                        announcementExpire, budget, status);
-                                dataCollection.add(record);
-                            } catch (Exception e) {
-                                System.out.println("❌ Failed to extract row;" + e.getMessage());
-                                continue;
-                            }
-                        }
-                        csvExporter.exportData(dataCollection);
-                        uploader.uploadData(dataCollection);
+            // Start scraping data
+            try {
+                boolean hasNextPage = true;
+                Integer counter = 0;
+                while (hasNextPage) {
+                    List<DataRecord> dataCollection = new ArrayList<>();
+                    wait.until(ExpectedConditions
+                            .presenceOfElementLocated(
+                                    By.xpath("//*[@id=\"form1\"]/table[1]/tbody/tr/td/table[3]")));
+                    List<WebElement> rows = driver.findElements(
+                            By.xpath("//*[@id='form1']/table[1]/tbody/tr/td/table[3]/tbody/tr[position()>1]"));
+                    if (rows == null || rows.isEmpty()) {
+                        hasNextPage = false;
+                        logger.warning("❌ No data found.");
+                        break;
+                    }
+                    for (WebElement row : rows) {
                         try {
-                            WebElement paginationContainer = wait.until(ExpectedConditions
-                                    .presenceOfElementLocated(By.xpath("//*[@id='tableb3']/tbody/tr")));
-
-                            List<WebElement> nextButtons = paginationContainer.findElements(
-                                    By.xpath(".//td[contains(@onclick, 'pageNext') or contains(@onclick, 'next')]"));
-
-                            // Check if we have a "next" button and if it's clickable
-                            if (!nextButtons.isEmpty() && nextButtons.get(0).isEnabled()
-                                    && !nextButtons.get(0).getAttribute("class").contains("disabled")) {
-                                System.out.println("✅ Next page found!");
-                                hasNextPage = true;
-                                nextButtons.get(0).click();
-                            } else {
-                                hasNextPage = false;
-                                System.out.println("⚠️ No more pages found!");
-                            }
+                            String uid = row.findElement(By.xpath(".//td[7]/a")).getAttribute("onclick")
+                                    .split("'")[1];
+                            String department = row.findElement(By.xpath(".//td[2]")).getAttribute("textContent")
+                                    .trim();
+                            String title = row.findElement(By.xpath(".//td[3]")).getAttribute("textContent").trim();
+                            String dateText = row.findElement(By.xpath(".//td[4]")).getAttribute("textContent")
+                                    .replace("\u00a0", "").trim();
+                            String[] dates = dateText.split("-");
+                            String announcementDate = dates.length > 0 ? convertThaiDateToISO(dates[0].trim()) : "";
+                            String announcementExpire = dates.length > 1 ? convertThaiDateToISO(dates[1].trim())
+                                    : "";
+                            String budgetText = row.findElement(By.xpath(".//td[5]")).getAttribute("textContent")
+                                    .trim();
+                            budgetText = budgetText.replace(",", "").replace("\u00a0", "").trim();
+                            double budget = Double.parseDouble(budgetText);
+                            String status = row.findElement(By.xpath(".//td[6]")).getAttribute("textContent")
+                                    .trim();
+                            // DataRecord object
+                            DataRecord record = new DataRecord(uid, department, title, announcementDate,
+                                    announcementExpire, budget, status);
+                            dataCollection.add(record);
                         } catch (Exception e) {
-                            System.out.println("⚠️ Error finding next page button");
-                            hasNextPage = false;
+                            logger.warning("❌ Failed to extract row; " + e.getMessage());
+                            continue;
                         }
                     }
-                    System.out.println("✅Collected data successfully!");
-                } catch (IOException e) {
-                    System.err.println("❌ Error processing data: " + e.getMessage());
+                    csvExporter.exportData(dataCollection);
+                    uploader.uploadData(dataCollection);
+                    try {
+                        WebElement paginationContainer = wait.until(ExpectedConditions
+                                .presenceOfElementLocated(By.xpath("//*[@id='tableb3']/tbody/tr")));
+
+                        List<WebElement> nextButtons = paginationContainer.findElements(
+                                By.xpath(".//td[contains(@onclick, 'pageNext') or contains(@onclick, 'next')]"));
+
+                        // Check if we have a "next" button and if it's clickable
+                        if (!nextButtons.isEmpty() && nextButtons.get(0).isEnabled()
+                                && !nextButtons.get(0).getAttribute("class").contains("disabled")) {
+                            logger.info("✅ Next page found!");
+                            hasNextPage = true;
+                            nextButtons.get(0).click();
+                        } else {
+                            hasNextPage = false;
+                            logger.info("⚠️ No more pages found!");
+                        }
+                    } catch (Exception e) {
+                        logger.warning("⚠️ Error finding next page button");
+                        hasNextPage = false;
+                    }
+                    Thread.sleep(10000);
+                    counter++;
                 }
+                logger.info("✅ Collected data successfully from " + counter + " pages!");
+            } catch (IOException e) {
+                logger.severe("❌ Error processing data: " + e.getMessage());
+            } catch (InterruptedException e) {
+                logger.severe("❌ Interrupted: " + e.getMessage());
             }
         } else {
-            System.out.println("⚠️ No search results found for this query.");
+            logger.info("⚠️ No search results found for this query.");
         }
     }
 
@@ -215,7 +219,7 @@ public class Scraper {
                     wait.until(ExpectedConditions.elementToBeClickable(By.id("home-popup-close-button"))).click();
                 }
             } catch (Exception e) {
-                System.err.println("⚠️ Warning: Error while handling popup");
+                logger.warning("⚠️ Warning: Error while handling popup");
             }
 
             // Select ประกาศร่าง TOR
@@ -233,10 +237,10 @@ public class Scraper {
                 JSONArray keywordsArray = settingsObj.getJSONArray("keywords");
 
                 if (keywordsArray != null && keywordsArray.length() > 0) {
-                    System.out.println("📋 Found " + keywordsArray.length() + " keywords in settings.json");
+                    logger.info("📋 Found " + keywordsArray.length() + " keywords in settings.json");
 
                     for (int i = 0; i < keywordsArray.length(); i++) {
-                        System.out.println("🔍 Searching with keywords: " + keywordsArray.getString(i));
+                        logger.info("🔍 Searching with keywords: " + keywordsArray.getString(i));
                         if (keywordsArray.getString(i).length() >= 4) {
                             // Enter the search query
                             // Find the search box element
@@ -250,22 +254,24 @@ public class Scraper {
                             // Create Scraper instance and start scraping
                             new Scraper(driver, wait);
                         } else {
-                            System.out.println("⚠️ Keyword is too short, skipping...");
+                            logger.info("⚠️ Keyword is too short, skipping...");
                             continue;
                         }
-
                     }
+                    logger.info("✅ Search completed successfully!");
                 } else {
-                    System.out.println("⚠️ No keywords found in settings.json, proceeding without keyword search");
+                    logger.info("⚠️ No keywords found in settings.json, proceeding without keyword search");
                 }
             } catch (IOException e) {
-                System.err.println("❌ Error reading settings.json: " + e.getMessage());
-                System.out.println("⚠️ Proceeding without keyword search");
+                logger.severe("❌ Error reading settings.json: " + e.getMessage());
+                logger.info("⚠️ Proceeding without keyword search");
             } catch (Exception e) {
-                System.err.println("❌ Error applying keyword search: " + e.getMessage());
-                System.out.println("⚠️ Proceeding without keyword search");
+                logger.severe("❌ Error applying keyword search: " + e.getMessage());
+                logger.info("⚠️ Proceeding without keyword search");
             }
         } finally {
+            // Close the browser
+            logger.info("✅ Closing the browser...");
             driver.quit();
         }
     }

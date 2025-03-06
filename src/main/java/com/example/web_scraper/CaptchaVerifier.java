@@ -1,8 +1,10 @@
 package com.example.web_scraper;
 
+import static com.example.web_scraper.Utility.*;
 import java.nio.charset.StandardCharsets;
 import java.awt.image.BufferedImage;
 import java.net.HttpURLConnection;
+import java.util.logging.Logger;
 import javax.imageio.ImageIO;
 import org.json.JSONObject;
 import org.json.JSONArray;
@@ -13,6 +15,7 @@ import java.io.*;
 
 public class CaptchaVerifier {
 
+    private static final Logger logger = createLogger(CaptchaVerifier.class);
     private static final String API_KEY = EnvLoader.get("GEMINI_API_KEY");
     private static final String API_URL = EnvLoader.get("GEMINI_API_URL") + "?key=" + API_KEY;
     private static final String PROMPT = EnvLoader.get("PROMPT") != null
@@ -26,7 +29,7 @@ public class CaptchaVerifier {
             ImageIO.write(image, format, baos);
             return Base64.getEncoder().encodeToString(baos.toByteArray());
         } catch (IOException e) {
-            System.err.println("❌ Error encoding image: " + e.getMessage());
+            logger.severe("❌ Error encoding image: " + e.getMessage());
             return null;
         }
     }
@@ -45,7 +48,7 @@ public class CaptchaVerifier {
                 return extractTextFromJson(jsonResponse);
             }
         } catch (Exception e) {
-            System.err.println("❌ Error in verification process: " + e.getMessage());
+            logger.severe("❌ Error in verification process: " + e.getMessage());
         }
         return null;
     }
@@ -62,7 +65,8 @@ public class CaptchaVerifier {
                 .append("    }}")
                 .append("  ]")
                 .append("}]")
-                .append("}").toString();
+                .append("}")
+                .toString();
     }
 
     private static String sendHttpPostRequest(String urlString, String requestBody) throws IOException {
@@ -81,8 +85,8 @@ public class CaptchaVerifier {
         if (responseCode == HttpURLConnection.HTTP_OK) {
             return readStream(connection.getInputStream());
         } else {
-            System.err.println("❌ API Error: " + responseCode);
-            System.err.println("API Response: " + readStream(connection.getErrorStream()));
+            logger.severe("❌ API Error: " + responseCode);
+            logger.severe("API Response: " + readStream(connection.getErrorStream()));
             return null;
         }
     }
@@ -109,7 +113,7 @@ public class CaptchaVerifier {
                 }
             }
         } catch (Exception e) {
-            System.err.println("❌ Error parsing JSON response: " + e.getMessage());
+            logger.severe("❌ Error parsing JSON response: " + e.getMessage());
         }
         return null;
     }
