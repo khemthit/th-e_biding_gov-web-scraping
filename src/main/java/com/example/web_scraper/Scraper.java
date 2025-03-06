@@ -173,9 +173,9 @@ public class Scraper {
                         // Check if we have a "next" button and if it's clickable
                         if (!nextButtons.isEmpty() && nextButtons.get(0).isEnabled()
                                 && !nextButtons.get(0).getAttribute("class").contains("disabled")) {
-                            logger.info("✅ Next page found!");
                             hasNextPage = true;
                             nextButtons.get(0).click();
+                            logger.info("✅ Moving to the next page..." + (counter + 1));
                         } else {
                             hasNextPage = false;
                             logger.info("⚠️ No more pages found!");
